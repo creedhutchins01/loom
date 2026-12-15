@@ -40,6 +40,21 @@ export const DEVICE_TYPE_IDS = [
 
 export type DeviceTypeId = (typeof DEVICE_TYPE_IDS)[number]
 
+/** Zones at or below this size offer one button per LED. */
+export const LED_PICK_LIMIT = 8
+
+export interface LedView {
+  index: number
+  name: string
+}
+
+export interface ZoneView {
+  index: number
+  name: string
+  ledCount: number
+  leds: LedView[]
+}
+
 export interface DeviceView {
   id: number
   name: string
@@ -48,7 +63,13 @@ export interface DeviceView {
   typeLabel: string
   brand: BrandId
   ledCount: number
+  zones: ZoneView[]
 }
+
+export type PartTarget =
+  | { scope: 'device' }
+  | { scope: 'zone'; zoneIndex: number }
+  | { scope: 'led'; zoneIndex: number; ledIndex: number }
 
 export interface AppState {
   connected: boolean
@@ -59,6 +80,8 @@ export interface ApplyRequest {
   all: boolean
   deviceId: number | null
   look: Look
+  /** Ignored when `all` is true. Omitted means the whole device. */
+  part?: PartTarget
 }
 
 export interface ApplyResult {

@@ -2,17 +2,19 @@ import { useEffect, useState } from 'react'
 import { rgbCss, scaleColor } from '../../shared/color'
 import { breathAmount, frameColors } from '../../shared/effects'
 import { brandLabel } from '../../shared/brands'
-import type { DeviceView, Look } from '../../shared/types'
+import type { DeviceView, Look, PartTarget } from '../../shared/types'
 import { DeviceGlyph } from './DeviceGlyph'
+import { partLabel, partLedCount } from './PartPicker'
 
 interface DeviceStageProps {
   device: DeviceView
   look: Look
+  part: PartTarget
 }
 
-export function DeviceStage({ device, look }: DeviceStageProps) {
+export function DeviceStage({ device, look, part }: DeviceStageProps) {
   const phase = usePhase(look.effect, look.speed)
-  const count = Math.max(device.ledCount, look.effect === 'static' || look.effect === 'off' ? 1 : 12)
+  const count = Math.max(partLedCount(device, part), look.effect === 'static' || look.effect === 'off' ? 1 : 12)
   const colors = frameColors(look.effect, look.color, look.brightness, count, phase)
   const sampleCount = Math.min(24, colors.length)
   const samples =
@@ -40,7 +42,9 @@ export function DeviceStage({ device, look }: DeviceStageProps) {
       ) : null}
       <p className="eyebrow">{brandLabel(device.brand)}</p>
       <h1>{device.name}</h1>
-      <p className="meta">{device.typeLabel}</p>
+      <p className="meta">
+        {device.typeLabel} · {partLabel(device, part)}
+      </p>
     </div>
   )
 }

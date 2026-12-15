@@ -135,20 +135,23 @@ button { cursor: pointer; }
 
 .stage {
   min-height: 0;
-  display: grid;
-  grid-template-rows: minmax(180px, 1fr) auto;
-  padding: 12px 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 28px 16px;
   overflow: auto;
 }
 
 .hero {
   position: relative;
-  min-height: 180px;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
+  overflow: hidden;
 }
 .glow {
   position: absolute;
@@ -159,7 +162,7 @@ button { cursor: pointer; }
   pointer-events: none;
 }
 .glyph-wrap { position: relative; z-index: 1; }
-.glyph { width: min(320px, 42vh); height: auto; display: block; }
+.glyph { width: min(220px, 24vh); height: auto; display: block; }
 .leds {
   position: relative;
   z-index: 1;
@@ -185,10 +188,10 @@ button { cursor: pointer; }
 .hero h1 {
   position: relative;
   z-index: 1;
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   max-width: 720px;
   font-family: Rajdhani, "Segoe UI", sans-serif;
-  font-size: 42px;
+  font-size: 34px;
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -196,19 +199,38 @@ button { cursor: pointer; }
 .meta {
   position: relative;
   z-index: 1;
-  margin: 8px 0 0;
+  margin: 4px 0 12px;
   color: var(--muted);
 }
 
 .deck {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 252px 1fr;
   gap: 12px 28px;
   align-items: center;
-  padding: 18px;
+  padding: 16px 18px 18px;
   background: var(--panel);
   border: 1px solid var(--line);
 }
+.parts { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; }
+.part-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.part {
+  min-height: 52px;
+  min-width: 108px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font-family: Rajdhani, "Segoe UI", sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.part:hover { border-color: #5a3036; }
+.part.on { border-color: var(--red); background: #2a1014; }
 .sliders { display: flex; flex-direction: column; gap: 18px; }
 .effects { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 .banner {

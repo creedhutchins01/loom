@@ -6,6 +6,8 @@ import {
   encodePacket,
   encodeUpdateLeds,
   encodeUpdateMode,
+  encodeUpdateSingleLed,
+  encodeUpdateZoneLeds,
   parseController,
   takePacket,
   u32,
@@ -94,6 +96,22 @@ export class OpenRGBClient {
     return this.run(async () => {
       this.assertConnected()
       await this.write(encodePacket(deviceId, PacketId.UpdateLeds, encodeUpdateLeds(colors)))
+    })
+  }
+
+  updateZoneLeds(deviceId: number, zoneIndex: number, colors: RGB[]): Promise<void> {
+    return this.run(async () => {
+      this.assertConnected()
+      await this.write(
+        encodePacket(deviceId, PacketId.UpdateZoneLeds, encodeUpdateZoneLeds(zoneIndex, colors)),
+      )
+    })
+  }
+
+  updateSingleLed(deviceId: number, ledIndex: number, color: RGB): Promise<void> {
+    return this.run(async () => {
+      this.assertConnected()
+      await this.write(encodePacket(deviceId, PacketId.UpdateSingleLed, encodeUpdateSingleLed(ledIndex, color)))
     })
   }
 

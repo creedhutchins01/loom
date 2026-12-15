@@ -10,6 +10,8 @@ export const PacketId = {
   SetClientName: 50,
   DeviceListUpdated: 100,
   UpdateLeds: 1050,
+  UpdateZoneLeds: 1051,
+  UpdateSingleLed: 1052,
   SetCustomMode: 1100,
   UpdateMode: 1101,
 } as const
@@ -415,4 +417,15 @@ export function encodeUpdateLeds(colors: RGB[]): Buffer {
   for (const color of colors) body.push(encodeColor(color))
   const description = Buffer.concat(body)
   return Buffer.concat([u32(description.length + 4), description])
+}
+
+export function encodeUpdateZoneLeds(zoneIndex: number, colors: RGB[]): Buffer {
+  const body = [u32(zoneIndex), u16(colors.length)]
+  for (const color of colors) body.push(encodeColor(color))
+  const description = Buffer.concat(body)
+  return Buffer.concat([u32(description.length + 4), description])
+}
+
+export function encodeUpdateSingleLed(ledIndex: number, color: RGB): Buffer {
+  return Buffer.concat([i32(ledIndex), encodeColor(color)])
 }

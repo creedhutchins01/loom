@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { effectLabel, type EffectId, type Look } from '../../shared/types'
 import { ColorWheel } from './ColorWheel'
 
@@ -8,15 +9,17 @@ interface ControlDeckProps {
   disabled: boolean
   message: string
   onLook: (look: Look, immediate: boolean) => void
+  partSlot?: ReactNode
 }
 
-export function ControlDeck({ look, disabled, message, onLook }: ControlDeckProps) {
+export function ControlDeck({ look, disabled, message, onLook, partSlot }: ControlDeckProps) {
   function patch(partial: Partial<Look>, immediate: boolean) {
     onLook({ ...look, ...partial }, immediate)
   }
 
   return (
     <section className="deck" aria-label="Lighting">
+      {partSlot}
       <ColorWheel color={look.color} onChange={(color) => patch({ color }, false)} />
       <div className="sliders">
         <Slider

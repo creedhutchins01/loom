@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { DEFAULT_LOOK, type AppState, type Look } from '../shared/types'
+import { DEFAULT_LOOK, type AppState, type Look, type PartTarget } from '../shared/types'
 import { ControlDeck } from './components/ControlDeck'
 import { DeviceList } from './components/DeviceList'
 import { DeviceStage } from './components/DeviceStage'
 import { EmptyState } from './components/EmptyState'
+import { PartPicker } from './components/PartPicker'
 
 export function App() {
   const [ready, setReady] = useState(false)
   const [state, setState] = useState<AppState>({ connected: false, devices: [] })
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [look, setLook] = useState<Look>(DEFAULT_LOOK)
+  const [part, setPart] = useState<PartTarget>({ scope: 'device' })
   const [banner, setBanner] = useState('')
   const [busy, setBusy] = useState(false)
   const [applying, setApplying] = useState(false)
   const [applied, setApplied] = useState(false)
   const selectedRef = useRef<number | null>(null)
+  const partRef = useRef<PartTarget>({ scope: 'device' })
   const timer = useRef<number | null>(null)
   selectedRef.current = selectedId
+  partRef.current = part
 
   useEffect(() => {
     let seen = false
@@ -52,6 +56,10 @@ export function App() {
     state.devices.find((device) => device.id === selectedId) ?? state.devices[0] ?? null
   const studio = ready && state.connected ? selected : null
 
+  useEffect(() => {
+    setPart({ scope: 'device' })
+  }, [selected?.id])
+
   function pushLook(next: Look, immediate: boolean) {
     setLook(next)
     setApplied(false)
@@ -60,12 +68,23 @@ export function App() {
     if (timer.current !== null) window.clearTimeout(timer.current)
     const send = () => {
       timer.current = null
-      void window.loom.apply({ all: false, deviceId, look: next }).then((result) => {
+      void window.loom.apply({ all: false, deviceId, look: next, part: partRef.current }).then((result) => {
         setBanner(result.ok ? '' : result.message)
       })
     }
     if (immediate) send()
     else timer.current = window.setTimeout(send, 120)
+  }
+
+  function selectPart(next: PartTarget) {
+    setPart(next)
+    setApplied(false)
+    const deviceId = selectedRef.current
+    if (deviceId === null) return
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    void window.loom.apply({ all: false, deviceId, look, part: next }).then((result) => {
+      setBanner(result.ok ? '' : result.message)
+    })
   }
 
   async function refresh() {
@@ -124,8 +143,14 @@ export function App() {
         <div className="workspace">
           <DeviceList devices={state.devices} selectedId={studio.id} onSelect={setSelectedId} />
           <main className="stage">
-            <DeviceStage device={studio} look={look} />
-            <ControlDeck look={look} disabled={applying} message={banner} onLook={pushLook} />
+            <DeviceStage device={studio} look={look} part={part} />
+            <ControlDeck
+              look={look}
+              disabled={applying}
+              message={banner}
+              onLook={pushLook}
+              partSlot={<PartPicker device={studio} part={part} onSelect={selectPart} />}
+            />
           </main>
         </div>
       ) : (

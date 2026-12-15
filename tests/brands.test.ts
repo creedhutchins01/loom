@@ -7,6 +7,7 @@ function device(partial: Pick<DeviceView, 'id' | 'name' | 'vendor' | 'brand'>): 
     type: 'keyboard',
     typeLabel: 'Keyboard',
     ledCount: 1,
+    zones: [],
     ...partial,
   }
 }

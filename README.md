@@ -34,7 +34,7 @@ When OpenRGB is not running, LOOM shows that on the main stage and tells you to 
 
 ## What you can do
 
-Devices are grouped into Corsair, ASUS, MSI, NZXT, and Other, based on the vendor and device name. Pick a device, choose a color, set brightness and speed, and pick Static, Breathing, Rainbow, Wave, or Off. The change goes to the selected device. **Apply to all devices** sends that same look to every device OpenRGB reported.
+Devices are grouped into Corsair, ASUS, MSI, NZXT, and Other, based on the vendor and device name. Pick a device, then pick Entire device, one zone, or a single LED when that zone has only a few lights. Choose a color, set brightness and speed, and pick Static, Breathing, Rainbow, Wave, or Off. That change goes to the selected part. **Apply to all devices** still sends the look to every device, using each device as a whole.
 
 If a device has a matching OpenRGB mode, LOOM uses it. If it does not, LOOM paints the effect on that device's LEDs through the SDK.
 

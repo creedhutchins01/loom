@@ -5,6 +5,8 @@ import {
   encodePacket,
   encodeUpdateLeds,
   encodeUpdateMode,
+  encodeUpdateSingleLed,
+  encodeUpdateZoneLeds,
   parseController,
   takePacket,
 } from '../electron/openrgb/protocol'
@@ -139,5 +141,15 @@ describe('OpenRGB packets', () => {
     expect(leds.readUInt32LE(0)).toBe(leds.length)
     expect(leds.readUInt16LE(4)).toBe(1)
     expect([...leds.subarray(6, 10)]).toEqual([1, 2, 3, 0])
+
+    const zone = encodeUpdateZoneLeds(2, [{ r: 9, g: 8, b: 7 }])
+    expect(zone.readUInt32LE(0)).toBe(zone.length)
+    expect(zone.readUInt32LE(4)).toBe(2)
+    expect(zone.readUInt16LE(8)).toBe(1)
+
+    const single = encodeUpdateSingleLed(4, { r: 1, g: 2, b: 3 })
+    expect(single.length).toBe(8)
+    expect(single.readInt32LE(0)).toBe(4)
+    expect([...single.subarray(4, 8)]).toEqual([1, 2, 3, 0])
   })
 })

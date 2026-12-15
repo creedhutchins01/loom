@@ -1,6 +1,7 @@
 import { brandFor } from '../shared/brands'
 import { cycleDurationMs, frameColors, planEffect } from '../shared/effects'
 import {
+  LED_PICK_LIMIT,
   deviceTypeFromCode,
   deviceTypeLabel,
   type ApplyRequest,
@@ -8,14 +9,18 @@ import {
   type AppState,
   type DeviceView,
   type EffectId,
+  type LedView,
   type Look,
+  type PartTarget,
   type RGB,
+  type ZoneView,
 } from '../shared/types'
 import { OpenRGBClient, type LiveController } from './openrgb/client'
 
 const EFFECTS: readonly EffectId[] = ['static', 'breathing', 'rainbow', 'wave', 'off']
 
 interface Animation {
+  part: PartTarget
   ledCount: number
   phase: number
   last: number
@@ -51,6 +56,8 @@ export function parseApply(raw: unknown): ApplyRequest | null {
   const brightness = percent(look.brightness)
   const speed = percent(look.speed)
   if (r === null || g === null || b === null || brightness === null || speed === null) return null
+  const part = parsePart((body as { part?: unknown }).part)
+  if (!part) return null
   return {
     all: body.all,
     deviceId,
@@ -60,6 +67,91 @@ export function parseApply(raw: unknown): ApplyRequest | null {
       brightness,
       speed,
     },
+    part,
+  }
+}
+
+function parsePart(value: unknown): PartTarget | null {
+  if (value === undefined) return { scope: 'device' }
+  if (!value || typeof value !== 'object') return null
+  const part = value as { scope?: unknown; zoneIndex?: unknown; ledIndex?: unknown }
+  if (part.scope === 'device') return { scope: 'device' }
+  if (part.scope === 'zone' && integerAtLeastZero(part.zoneIndex)) {
+    return { scope: 'zone', zoneIndex: part.zoneIndex }
+  }
+  if (part.scope === 'led' && integerAtLeastZero(part.zoneIndex) && integerAtLeastZero(part.ledIndex)) {
+    return { scope: 'led', zoneIndex: part.zoneIndex, ledIndex: part.ledIndex }
+  }
+  return null
+}
+
+function integerAtLeastZero(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
+function zoneStart(device: LiveController, zoneIndex: number): number {
+  let start = 0
+  for (let index = 0; index < zoneIndex; index += 1) {
+    start += device.zones[index]?.ledsCount ?? 0
+  }
+  return start
+}
+
+function partLedCount(device: LiveController, part: PartTarget): number {
+  const total = device.leds.length || device.colors.length
+  switch (part.scope) {
+    case 'device':
+      return total
+    case 'zone':
+      return device.zones[part.zoneIndex]?.ledsCount ?? 0
+    case 'led':
+      return 1
+    default: {
+      const never: never = part
+      return never
+    }
+  }
+}
+
+function zonesFor(device: LiveController): ZoneView[] {
+  let cursor = 0
+  return device.zones.map((zone, index) => {
+    const start = cursor
+    cursor += zone.ledsCount
+    const leds: LedView[] =
+      zone.ledsCount > 0 && zone.ledsCount <= LED_PICK_LIMIT
+        ? Array.from({ length: zone.ledsCount }, (_, offset) => {
+            const ledIndex = start + offset
+            const name = device.leds[ledIndex]?.name.trim() || `LED ${offset + 1}`
+            return { index: ledIndex, name }
+          })
+        : []
+    return {
+      index,
+      name: zone.name.trim() || `Zone ${index + 1}`,
+      ledCount: zone.ledsCount,
+      leds,
+    }
+  })
+}
+
+function partFits(device: LiveController, part: PartTarget): boolean {
+  const ledCount = device.leds.length || device.colors.length
+  switch (part.scope) {
+    case 'device':
+      return true
+    case 'zone':
+      return device.zones[part.zoneIndex] !== undefined
+    case 'led': {
+      const zone = device.zones[part.zoneIndex]
+      if (!zone || part.ledIndex >= ledCount) return false
+      const start = zoneStart(device, part.zoneIndex)
+      return part.ledIndex >= start && part.ledIndex < start + zone.ledsCount
+    }
+    default: {
+      const never: never = part
+      return never
+    }
   }
 }
 
@@ -152,10 +244,14 @@ export class LoomService {
           message: request.all ? 'No devices to update.' : 'That device is no longer available.',
         }
       }
+      const part: PartTarget = request.all ? { scope: 'device' } : (request.part ?? { scope: 'device' })
+      if (!request.all && targets[0] && !partFits(targets[0], part)) {
+        return { ok: false, message: 'That part is no longer available.' }
+      }
       let failed = 0
       for (const device of targets) {
         try {
-          await this.applyController(device, request.look)
+          await this.applyController(device, request.look, part)
         } catch {
           failed += 1
           if (!this.client.connected) break
@@ -174,26 +270,34 @@ export class LoomService {
     })
   }
 
-  private async applyController(device: LiveController, look: Look): Promise<void> {
-    const ledCount = device.leds.length || device.colors.length
-    const plan = planEffect({ modes: device.modes, ledCount, look })
+  private async applyController(device: LiveController, look: Look, part: PartTarget): Promise<void> {
+    const ledCount = partLedCount(device, part)
     this.looks.set(device.id, look)
-    if (plan.kind === 'hardware') {
-      this.animated.delete(device.id)
-      this.stopTickerIfIdle()
-      await this.client.updateMode(device.id, plan.mode)
-      return
+    if (part.scope === 'device') {
+      const plan = planEffect({ modes: device.modes, ledCount, look })
+      if (plan.kind === 'hardware') {
+        this.animated.delete(device.id)
+        this.stopTickerIfIdle()
+        await this.client.updateMode(device.id, plan.mode)
+        return
+      }
     }
 
     await this.client.setCustomMode(device.id)
+    const animate =
+      part.scope !== 'device'
+        ? look.effect === 'breathing' || look.effect === 'rainbow' || look.effect === 'wave'
+        : planEffect({ modes: device.modes, ledCount, look }).kind === 'software' &&
+          (look.effect === 'breathing' || look.effect === 'rainbow' || look.effect === 'wave')
     if (ledCount <= 0) {
       this.animated.delete(device.id)
       this.stopTickerIfIdle()
       return
     }
-    if (plan.animate) {
+    if (animate) {
       const existing = this.animated.get(device.id)
       this.animated.set(device.id, {
+        part,
         ledCount,
         phase: existing?.phase ?? 0,
         last: Date.now(),
@@ -204,7 +308,28 @@ export class LoomService {
       this.stopTickerIfIdle()
     }
     const phase = this.animated.get(device.id)?.phase ?? 0
-    await this.client.updateLeds(device.id, frameColors(look.effect, look.color, look.brightness, ledCount, phase))
+    const colors = frameColors(look.effect, look.color, look.brightness, ledCount, phase)
+    await this.pushColors(device.id, part, colors)
+  }
+
+  private async pushColors(deviceId: number, part: PartTarget, colors: RGB[]): Promise<void> {
+    switch (part.scope) {
+      case 'device':
+        await this.client.updateLeds(deviceId, colors)
+        return
+      case 'zone':
+        await this.client.updateZoneLeds(deviceId, part.zoneIndex, colors)
+        return
+      case 'led': {
+        const color = colors[0] ?? { r: 0, g: 0, b: 0 }
+        await this.client.updateSingleLed(deviceId, part.ledIndex, color)
+        return
+      }
+      default: {
+        const never: never = part
+        throw new Error(`Unknown part ${String(never)}`)
+      }
+    }
   }
 
   private ensureTicker(): void {
@@ -246,8 +371,14 @@ export class LoomService {
         const elapsed = now - animation.last
         animation.last = now
         animation.phase = (animation.phase + elapsed / cycleDurationMs(look.speed)) % 1
-        const colors: RGB[] = frameColors(look.effect, look.color, look.brightness, animation.ledCount, animation.phase)
-        await this.client.updateLeds(id, colors)
+        const colors: RGB[] = frameColors(
+          look.effect,
+          look.color,
+          look.brightness,
+          animation.ledCount,
+          animation.phase,
+        )
+        await this.pushColors(id, animation.part, colors)
       }
     } catch {
       if (!this.client.connected) this.stopAnimations()
@@ -278,6 +409,7 @@ export class LoomService {
             typeLabel: deviceTypeLabel(type),
             brand: brandFor(device.vendor, device.name),
             ledCount: device.leds.length || device.colors.length,
+            zones: zonesFor(device),
           }
         })
       : []
