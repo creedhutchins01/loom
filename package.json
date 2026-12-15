@@ -1,0 +1,71 @@
+{
+  "name": "loom",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One desktop app for Corsair, ASUS, MSI, and NZXT lighting through OpenRGB.",
+  "author": "LOOM",
+  "main": "dist-electron/electron/main.js",
+  "scripts": {
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:electron && npm run build:renderer",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit && tsc -p tsconfig.tests.json --noEmit",
+    "dev": "npm run build:electron && concurrently -k -n vite,app \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && cross-env LOOM_DEV=1 electron .\"",
+    "start": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@fontsource/rajdhani": "^5.2.6",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.loom.desktop",
+    "productName": "LOOM",
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "LOOM",
+      "artifactName": "LOOM-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": ["dir"],
+      "icon": "build/icon.png",
+      "category": "Utility"
+    }
+  }
+}

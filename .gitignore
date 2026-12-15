@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-electron/
+dist-mock/
+release/
+*.log
+*.tsbuildinfo
+.DS_Store
